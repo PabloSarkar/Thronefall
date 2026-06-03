@@ -25,7 +25,7 @@ function Play() {
   const name = params.get("name") || "Knight";
   const joinCode = (params.get("code") || "").toUpperCase();
 
-  const [stage, setStage] = useState<Stage>(mode === "solo" ? "playing" : "connecting");
+  const [stage, setStage] = useState<Stage>("connecting");
   const [errMsg, setErrMsg] = useState("");
   const [members, setMembers] = useState<RoomMember[]>([]);
   const [roomCode, setRoomCode] = useState("");
@@ -124,7 +124,15 @@ function Play() {
     );
   }
 
-  return <GameScreen controller={ctrlRef.current!} net={netRef.current} onLeave={() => { netRef.current?.close(); router.push("/"); }} />;
+  if (!ctrlRef.current) {
+    return (
+      <div className="game-root">
+        <div className="bg-stars" />
+        <div className="overlay"><div><div className="spinner" /><p className="sub2">Loading…</p></div></div>
+      </div>
+    );
+  }
+  return <GameScreen controller={ctrlRef.current} net={netRef.current} onLeave={() => { netRef.current?.close(); router.push("/"); }} />;
 }
 
 // ============================== LOBBY =====================================
