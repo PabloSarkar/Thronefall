@@ -33,3 +33,24 @@ top-to-bottom and continue from the first unchecked item.
 - [x] Phase 9: QA pass, README, final commit
 
 ## Status: COMPLETE — full vertical slice playable solo + co-op
+
+## v2 — "Make it amazing" upgrade
+- [x] Cinematic renderer: real night lighting (multiply light-mask + additive bloom),
+      animated sea/island/foam, travelling sun & moon, clouds, stars, aurora, fireflies,
+      scenery (trees/rocks/bushes), lit roads, depth-sorted draw.
+- [x] Detailed animated units: class heroes (sword/bow/staff w/ swing anims), enemy
+      types with distinct silhouettes + squash/walk, animated turrets (rotate/recoil),
+      keep with lit windows + damage cracks, soldiers, projectile trails.
+- [x] Hero classes: Knight (melee cleave + Whirlwind), Ranger (piercing arrows + Volley
+      Roll), Mage (AoE bolts + Frost Nova). Class select on solo + in lobby (synced in MP).
+- [x] Juice: floating damage numbers, screen shake, impact flashes, spawn rifts/portals,
+      night-intro telegraph, muzzle/explosion FX, hit flashes.
+- [x] Depth & UX: endless mode + score, results screen, ability cooldown dock, wave
+      preview, pause/settings (volume sliders + quality toggle), onboarding hint.
+- [x] Bug fixes: stale stage closure, null-controller race, per-class prediction speed.
+- [x] Verified headless (real renderer → PNG) + full multi-class/endless sim test.
+
+### Visual testing (dev only)
+`@napi-rs/canvas` is a devDependency enabling headless renders. To screenshot:
+mock `window`/`document`, build a `Renderer` over a `createCanvas`, call `render()`,
+write `canvas.toBuffer("image/png")`. Not used by the app itself.

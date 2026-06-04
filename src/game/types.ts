@@ -4,6 +4,8 @@ export type Vec = { x: number; y: number };
 
 export type Phase = "lobby" | "day" | "night" | "victory" | "defeat";
 
+export type HeroClass = "knight" | "ranger" | "mage";
+
 export type BuildingKind =
   | "archer"
   | "cannon"
@@ -33,7 +35,8 @@ export interface Building {
   hp: number;
   maxHp: number;
   cooldown: number; // attack cooldown remaining (s)
-  // barracks soldier bookkeeping
+  turret: number; // turret facing angle (rad) for rendering
+  recoil: number; // 0..1 recoil animation for rendering
   soldierIds?: number[];
 }
 
@@ -41,6 +44,7 @@ export interface Hero {
   id: number;
   playerId: string;
   name: string;
+  cls: HeroClass;
   color: number;
   x: number;
   y: number;
@@ -50,11 +54,14 @@ export interface Hero {
   maxHp: number;
   facing: number; // radians
   attackCd: number;
+  attackAnim: number; // 0..1 swing/recoil animation timer
   abilityCd: number;
-  dashTime: number; // >0 while dashing
+  abilityMax: number;
+  dashTime: number; // >0 while dashing/casting
   downed: boolean;
   reviveTimer: number;
   kills: number;
+  hurt: number; // hit flash timer
 }
 
 export interface Soldier {
@@ -62,6 +69,8 @@ export interface Soldier {
   ownerBuildingId: number;
   x: number;
   y: number;
+  vx: number;
+  vy: number;
   hp: number;
   maxHp: number;
   targetId: number;
@@ -81,9 +90,12 @@ export interface Enemy {
   slow: number; // 0..1 slow factor remaining
   slowTimer: number;
   attackCd: number;
+  attackAnim: number;
   targetId: number; // building/keep/hero id it is attacking, -1 = none
   reward: number;
   flash: number; // hit flash timer
+  spawnT: number; // 0..1 spawn-in animation
+  walk: number; // walk-cycle phase
 }
 
 export interface Projectile {
@@ -98,11 +110,18 @@ export interface Projectile {
   damage: number;
   splash: number; // aoe radius, 0 = single
   slow: number; // applied slow on hit
+  pierce: number; // remaining pierces (ranger)
   fromHero: boolean;
   hostile: boolean; // true = enemy projectile that hurts the player side
-  kind: "arrow" | "cannon" | "frost" | "heroshot" | "enemy";
+  kind: "arrow" | "cannon" | "frost" | "heroshot" | "enemy" | "magebolt";
   life: number;
   color: number;
+}
+
+export interface Portal {
+  x: number;
+  y: number;
+  t: number; // age, for grow/pulse animation
 }
 
 export interface Keep {
@@ -111,6 +130,7 @@ export interface Keep {
   hp: number;
   maxHp: number;
   level: number;
+  flash: number;
 }
 
 export interface PlayerInput {
@@ -124,14 +144,19 @@ export interface GameSnapshot {
   phase: Phase;
   night: number;
   maxNight: number;
+  endless: boolean;
   gold: number;
+  score: number;
   time: number; // phase timer
+  intro: number; // night-intro telegraph countdown (>0 = bracing)
   waveRemaining: number; // enemies left to kill/spawn
+  totalKills: number;
   keep: Keep;
   heroes: Hero[];
   enemies: Enemy[];
   soldiers: Soldier[];
   projectiles: Projectile[];
+  portals: Portal[];
   plots: { id: number; x: number; y: number; type: "tower" | "wall"; building: Building | null }[];
   events: GameEvent[]; // transient one-shot events for client fx/audio
   worldW: number;
@@ -139,9 +164,14 @@ export interface GameSnapshot {
 }
 
 export interface GameEvent {
-  type: "hit" | "explosion" | "build" | "death" | "keepHit" | "phase" | "ability" | "gold" | "levelup";
+  type:
+    | "hit" | "explosion" | "build" | "death" | "keepHit" | "phase"
+    | "ability" | "gold" | "levelup" | "slash" | "nova" | "spawn" | "shoot";
   x?: number;
   y?: number;
   v?: number; // value (damage, gold...)
-  k?: string; // kind
+  k?: string; // kind / subtype
+  a?: number; // angle (rad)
+  r?: number; // radius
+  crit?: boolean;
 }

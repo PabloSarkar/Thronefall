@@ -54,10 +54,26 @@ Your hero **auto-attacks** the nearest enemy. Dash deals damage and gives a burs
 of speed to plug gaps. If you're downed, an ally can revive you — or you'll
 recover at dawn.
 
+### Heroes (choose your class)
+🛡️ **Knight** — tanky melee, cleaves a frontal arc, *Whirlwind* dash-spin.
+🏹 **Ranger** — rapid **piercing** arrows from range, *Volley Roll* five-arrow fan.
+🔮 **Mage** — splashing bolts that chill, *Frost Nova* blink + freeze.
+Pick on the solo loadout screen or in the co-op lobby (everyone can run a different class).
+
 ### Buildings
 🏹 **Archer Tower** · 💣 **Cannon** (splash) · ❄️ **Frost Spire** (slow) ·
 ⚔️ **Barracks** (soldiers) · 🏠 **Homestead** (income) · 🧱 **Rampart** (walls).
 Everything upgrades to **3 tiers**. Reinforce the **🏰 Keep** for more HP.
+
+### Modes
+**Campaign** (10 escalating nights, bosses every 5th) → **Endless** (push your score).
+Beat night 10 to unlock Endless from the victory screen.
+
+### Looks
+Drawn entirely in code on an HTML5 canvas: a day↔night cycle with a travelling sun
+& moon, animated ocean + foam shoreline, **real night lighting** (light/shadow
+compositing + additive bloom), glowing towers, spawn rifts, floating damage numbers,
+screen shake and particle FX. No image or audio assets — every pixel and sound is synthesized.
 
 ## 🌐 Multiplayer model
 

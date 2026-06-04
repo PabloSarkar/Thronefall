@@ -1,10 +1,11 @@
 // Balance data, map layout, and content definitions for Nightward.
-import type { BuildingKind, EnemyKind, Plot } from "./types";
+import type { BuildingKind, EnemyKind, HeroClass, Plot } from "./types";
 
 export const WORLD_W = 1600;
 export const WORLD_H = 1000;
 export const KEEP = { x: WORLD_W / 2, y: WORLD_H / 2 };
 export const MAX_NIGHT = 10;
+export const INTRO_TIME = 3.0; // telegraph window before enemies pour in
 
 export const HERO_COLORS = ["#4fd1ff", "#ffd54f", "#ff7e9d", "#9d7bff"];
 
@@ -23,8 +24,7 @@ export interface BuildingDef {
   income?: number; // gold per night (house)
   icon: string;
   plot: "tower" | "wall";
-  // per-level multipliers applied as (1 + (level-1)*step)
-  upgradeCostMul: number; // cost to upgrade = cost * upgradeCostMul * level
+  upgradeCostMul: number;
   maxLevel: number;
 }
 
@@ -60,15 +60,67 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
 
 export const BUILD_ORDER: BuildingKind[] = ["archer", "cannon", "frost", "barracks", "house", "wall"];
 
+// --- Hero classes ---------------------------------------------------------
+export interface HeroClassDef {
+  cls: HeroClass;
+  name: string;
+  icon: string;
+  blurb: string;
+  maxHp: number;
+  speed: number;
+  range: number;
+  damage: number;
+  fireRate: number;
+  projSpeed: number;
+  attack: "melee" | "arrow" | "bolt";
+  abilityName: string;
+  abilityIcon: string;
+  abilityDesc: string;
+  abilityCd: number;
+}
+
+export const HERO_CLASSES: Record<HeroClass, HeroClassDef> = {
+  knight: {
+    cls: "knight", name: "Knight", icon: "🛡️",
+    blurb: "Tanky melee bruiser. Cleaves everything in front and spins through crowds.",
+    maxHp: 170, speed: 232, range: 78, damage: 26, fireRate: 1.9, projSpeed: 0, attack: "melee",
+    abilityName: "Whirlwind", abilityIcon: "🌀",
+    abilityDesc: "Dash forward, then unleash a damaging spin.", abilityCd: 4.5,
+  },
+  ranger: {
+    cls: "ranger", name: "Ranger", icon: "🏹",
+    blurb: "Agile sharpshooter. Rapid piercing arrows from a safe distance.",
+    maxHp: 110, speed: 270, range: 240, damage: 15, fireRate: 3.4, projSpeed: 760, attack: "arrow",
+    abilityName: "Volley Roll", abilityIcon: "🎯",
+    abilityDesc: "Roll and loose a five-arrow fan.", abilityCd: 4.0,
+  },
+  mage: {
+    cls: "mage", name: "Mage", icon: "🔮",
+    blurb: "Area controller. Slower bolts that splash and chill the horde.",
+    maxHp: 120, speed: 238, range: 220, damage: 22, fireRate: 1.3, projSpeed: 520, attack: "bolt",
+    abilityName: "Frost Nova", abilityIcon: "❄️",
+    abilityDesc: "Blink, then erupt a freezing nova.", abilityCd: 5.0,
+  },
+};
+
+export const HERO = {
+  radius: 14,
+  dashSpeed: 760,
+  dashTime: 0.18,
+  reviveTime: 8,
+};
+
+export const KEEP_BASE = { hp: 1000, range: 200, damage: 18, fireRate: 1.2, projSpeed: 600 };
+
 export interface EnemyDef {
   kind: EnemyKind;
   hp: number;
   speed: number;
   damage: number;
-  attackRate: number; // attacks per second
+  attackRate: number;
   reward: number;
   radius: number;
-  range: number; // attack range
+  range: number;
   color: string;
 }
 
@@ -80,24 +132,6 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   boss: { kind: "boss", hp: 1400, speed: 28, damage: 70, attackRate: 0.6, reward: 120, radius: 36, range: 46, color: "#ff2d55" },
 };
 
-// Hero stats
-export const HERO = {
-  maxHp: 120,
-  speed: 240,
-  radius: 14,
-  range: 150,
-  damage: 16,
-  fireRate: 2.6,
-  projSpeed: 720,
-  dashSpeed: 720,
-  dashTime: 0.18,
-  dashCd: 3.0,
-  reviveTime: 8,
-};
-
-export const KEEP_BASE = { hp: 1000, range: 200, damage: 18, fireRate: 1.2, projSpeed: 600 };
-
-// --- Wave generation ------------------------------------------------------
 export interface WaveEntry { kind: EnemyKind; count: number; }
 
 export function waveForNight(night: number): WaveEntry[] {
@@ -112,7 +146,6 @@ export function waveForNight(night: number): WaveEntry[] {
   return out;
 }
 
-// Per-night enemy stat scaling so late nights stay threatening.
 export function nightScale(night: number) {
   return {
     hp: 1 + (night - 1) * 0.16,
@@ -124,32 +157,27 @@ export function nightReward(night: number) {
   return 70 + night * 18;
 }
 
-// --- Map: plots laid out around the keep ---------------------------------
 export function buildPlots(): Plot[] {
   const plots: Plot[] = [];
   let id = 0;
   const cx = KEEP.x;
   const cy = KEEP.y;
 
-  // Inner ring of tower plots (8)
   const innerR = 150;
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
     plots.push({ id: id++, x: cx + Math.cos(a) * innerR, y: cy + Math.sin(a) * innerR, type: "tower", building: null });
   }
-  // Wall ring (12) at mid radius — funnels enemies
   const wallR = 250;
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
     plots.push({ id: id++, x: cx + Math.cos(a) * wallR, y: cy + Math.sin(a) * wallR, type: "wall", building: null });
   }
-  // Outer ring of tower plots (10)
   const outerR = 360;
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * Math.PI * 2 + Math.PI / 10;
     plots.push({ id: id++, x: cx + Math.cos(a) * outerR, y: cy + Math.sin(a) * outerR, type: "tower", building: null });
   }
-  // A few far-flung economy-friendly plots
   const farR = 470;
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
@@ -158,13 +186,9 @@ export function buildPlots(): Plot[] {
   return plots;
 }
 
-// Enemy spawn points around the map edge.
 export function spawnPoints(): { x: number; y: number }[] {
   const pts: { x: number; y: number }[] = [];
   const margin = 40;
-  const cols = [margin, WORLD_W - margin];
-  const rows = [margin, WORLD_H - margin];
-  // corners + edge midpoints
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
     const r = Math.max(WORLD_W, WORLD_H);
@@ -174,6 +198,5 @@ export function spawnPoints(): { x: number; y: number }[] {
     y = Math.max(margin, Math.min(WORLD_H - margin, y));
     pts.push({ x, y });
   }
-  void cols; void rows;
   return pts;
 }

@@ -15,7 +15,8 @@ export default function DemoCanvas() {
     const renderer = new Renderer(canvas);
     const engine = new GameEngine(Date.now() & 0xffff);
     engine.gold = 99999;
-    engine.addPlayer("demo", "Knight", 0);
+    const demoClass = (["knight", "ranger", "mage"] as const)[(Date.now() / 1000 | 0) % 3];
+    engine.addPlayer("demo", "Champion", 0, demoClass);
 
     // auto-build a sensible layout
     const towerPlots = engine.plots.filter((p) => p.type === "tower");

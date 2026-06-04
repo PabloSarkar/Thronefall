@@ -6,15 +6,17 @@
 
 import { GameEngine } from "./engine";
 import { NetClient } from "./net";
-import type { GameSnapshot, GameEvent, PlayerInput, BuildingKind } from "./types";
-import { HERO } from "./content";
+import type { GameSnapshot, GameEvent, PlayerInput, BuildingKind, HeroClass } from "./types";
+import { HERO_CLASSES } from "./content";
 
 export type Mode = "solo" | "host" | "client";
+export interface MemberInfo { id: string; name: string; color: number; cls?: HeroClass; }
 
 const EMPTY_SNAP: GameSnapshot = {
-  phase: "day", night: 1, maxNight: 10, gold: 0, time: 0, waveRemaining: 0,
-  keep: { x: 800, y: 500, hp: 1000, maxHp: 1000, level: 1 },
-  heroes: [], enemies: [], soldiers: [], projectiles: [], plots: [], events: [],
+  phase: "day", night: 1, maxNight: 10, endless: false, gold: 0, score: 0, time: 0, intro: 0,
+  waveRemaining: 0, totalKills: 0,
+  keep: { x: 800, y: 500, hp: 1000, maxHp: 1000, level: 1, flash: 0 },
+  heroes: [], enemies: [], soldiers: [], projectiles: [], portals: [], plots: [], events: [],
   worldW: 1600, worldH: 1000,
 };
 
@@ -29,31 +31,28 @@ export class GameController {
   private broadcastAcc = 0;
   private netEvents: GameEvent[] = [];
   private inputAcc = 0;
-  private lastSnapTime = 0;
 
-  constructor(mode: Mode, opts: { net?: NetClient; localPlayerId: string; seed?: number; members?: { id: string; name: string; color: number }[] }) {
+  constructor(mode: Mode, opts: { net?: NetClient; localPlayerId: string; seed?: number; members?: MemberInfo[] }) {
     this.mode = mode;
     this.net = opts.net || null;
     this.localPlayerId = opts.localPlayerId;
 
     if (mode === "solo" || mode === "host") {
       this.engine = new GameEngine(opts.seed ?? 12345);
-      // add local hero
       const me = opts.members?.find((m) => m.id === this.localPlayerId);
-      this.engine.addPlayer(this.localPlayerId, me?.name || "You", me?.color ?? 0);
+      this.engine.addPlayer(this.localPlayerId, me?.name || "You", me?.color ?? 0, me?.cls || "knight");
       if (mode === "host" && opts.members) {
-        for (const m of opts.members) if (m.id !== this.localPlayerId) this.engine.addPlayer(m.id, m.name, m.color);
+        for (const m of opts.members) if (m.id !== this.localPlayerId) this.engine.addPlayer(m.id, m.name, m.color, m.cls || "knight");
       }
       this.snap = this.engine.snapshot();
     }
 
     if (this.net) {
-      // augment net handlers for gameplay
       const prev = (this.net as any).h;
       (this.net as any).h = {
         ...prev,
         onMsg: (from: string, data: any) => { this.onNetMsg(from, data); prev.onMsg?.(from, data); },
-        onPeerJoin: (m: any) => { if (this.engine && this.mode === "host") this.engine.addPlayer(m.id, m.name, m.color); prev.onPeerJoin?.(m); },
+        onPeerJoin: (m: any) => { if (this.engine && this.mode === "host") this.engine.addPlayer(m.id, m.name, m.color, m.cls || "knight"); prev.onPeerJoin?.(m); },
         onPeerLeave: (id: string) => { if (this.engine && this.mode === "host") this.engine.removePlayer(id); prev.onPeerLeave?.(id); },
       };
     }
@@ -68,7 +67,6 @@ export class GameController {
       if (data.k === "state") {
         this.snap = data.s;
         this.pendingEvents.push(...(data.s.events || []));
-        this.lastSnapTime = performance.now();
       }
     }
   }
@@ -81,6 +79,7 @@ export class GameController {
       case "sell": e.sell(playerId, data.plotId); break;
       case "keep": e.upgradeKeep(); break;
       case "begin": e.beginNight(); break;
+      case "endless": e.continueEndless(); break;
     }
   }
 
@@ -96,25 +95,21 @@ export class GameController {
   }
 
   getSnapshot(): GameSnapshot { return this.snap; }
-  get localHeroId(): number | null {
-    const h = this.snap.heroes.find((x) => x.playerId === this.localPlayerId);
-    return h ? h.id : null;
-  }
+  get localHero() { return this.snap.heroes.find((x) => x.playerId === this.localPlayerId) || null; }
+  get localHeroId(): number | null { const h = this.localHero; return h ? h.id : null; }
 
   takeEvents(): GameEvent[] {
     if (this.mode === "client") {
       const ev = this.pendingEvents; this.pendingEvents = []; return ev;
     }
-    const ev = this.snap.events || []; return ev;
+    return this.snap.events || [];
   }
 
   update(dt: number) {
     if (this.engine) {
-      // apply local input to engine
       this.engine.setInput(this.localPlayerId, this.input);
       this.engine.step(dt);
       this.snap = this.engine.snapshot();
-      // accumulate events for network
       if (this.mode === "host") {
         this.netEvents.push(...this.snap.events);
         this.broadcastAcc += dt;
@@ -125,19 +120,17 @@ export class GameController {
         }
       }
     } else if (this.mode === "client") {
-      // send input to host
       this.inputAcc += dt;
       if (this.inputAcc >= 0.04) {
         this.inputAcc = 0;
         this.net?.send({ k: "input", input: this.input });
       }
-      // local prediction of own hero for responsiveness
       const h = this.snap.heroes.find((x) => x.playerId === this.localPlayerId);
       if (h && !h.downed && this.snap.phase !== "victory" && this.snap.phase !== "defeat") {
         const m = this.input.move;
         const ml = Math.hypot(m.x, m.y);
         if (ml > 0.05) {
-          const sp = HERO.speed;
+          const sp = HERO_CLASSES[h.cls]?.speed ?? 240;
           h.x = Math.max(20, Math.min(this.snap.worldW - 20, h.x + (m.x / ml) * sp * dt));
           h.y = Math.max(20, Math.min(this.snap.worldH - 20, h.y + (m.y / ml) * sp * dt));
           h.facing = Math.atan2(m.y, m.x);
@@ -146,7 +139,5 @@ export class GameController {
     }
   }
 
-  dispose() {
-    // engine has no resources to free; net is owned by caller
-  }
+  dispose() {}
 }
