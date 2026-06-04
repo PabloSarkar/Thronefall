@@ -550,7 +550,7 @@ export class Renderer {
     ctx.restore();
     const barW = e.kind === "boss" ? r * 2.6 : r * 2.2;
     if (e.hp < e.maxHp || e.kind === "boss") this.bar(ctx, x, y - r - 8 * s - bob, barW, e.hp / e.maxHp, e.kind === "boss" ? "#ff2d55" : "#ff6b6b", e.kind === "boss" ? 5 * s : 3.5 * s);
-    if (e.kind !== "boss" && this.nightAmt > 0.2) lights.push({ x: e.x, y: e.y, r: def.radius * 3, color: this.rgbOf(def.color), a: 0.32 });
+    if (e.kind !== "boss" && this.nightAmt > 0.2 && this.quality === "high") lights.push({ x: e.x, y: e.y, r: def.radius * 3, color: this.rgbOf(def.color), a: 0.32 });
   }
 
   private drawSoldier(ctx: CanvasRenderingContext2D, s: any) {

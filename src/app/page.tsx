@@ -157,12 +157,12 @@ export default function Home() {
 }
 
 const FEATURES = [
+  { i: "🛡️", t: "Three hero classes", d: "Tanky Knight cleaves the front line, Ranger pierces from afar, Mage freezes crowds — each with a signature ability." },
   { i: "🤝", t: "Drop-in co-op", d: "Up to four players share one keep and one gold pool. Coordinate towers, split lanes, revive each other." },
   { i: "🏰", t: "Build your fortress", d: "Archer towers, cannons, frost spires, barracks, homesteads and ramparts — each with three upgrade tiers." },
-  { i: "🌙", t: "Escalating nights", d: "Ten nights of grunts, runners, brutes, archers and towering bosses. Then endless mode for the brave." },
-  { i: "⚡", t: "Hero on the field", d: "Pilot a hero with twitchy WASD movement, auto-attacks and a damaging dash to plug the gaps." },
-  { i: "🎨", t: "Drawn in code", d: "Day/night color grading, soft glow, particles and screen shake — zero image assets, pure canvas." },
-  { i: "🔗", t: "Share a link", d: "No downloads, no logins. Host a room, send a 4-letter code, and you're playing." },
+  { i: "🌙", t: "Escalating nights", d: "Ten nights of grunts, runners, brutes, archers and towering bosses — then Endless mode for the score-chasers." },
+  { i: "🎨", t: "Cinematic, code-drawn", d: "Real night lighting, additive bloom, an animated ocean, glowing rifts and floating damage — zero art assets, pure canvas." },
+  { i: "🔗", t: "Share a link", d: "No downloads, no logins. Host a room, send a 4-letter code, and you're defending in seconds." },
 ];
 
 const STEPS = [
